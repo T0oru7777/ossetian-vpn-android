@@ -7,18 +7,22 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
 /**
- * Home-screen widget: shows the lesson in progress (or the next one) and a countdown.
- * The countdown uses a RemoteViews Chronometer, so the system ticks it without waking the app.
- * The widget is refreshed by an alarm at the next lesson start or end.
+ * Home-screen widget. Shows the lesson in progress (or the next one), a countdown,
+ * an optional progress bar and up to two upcoming lessons. Appearance comes from WidgetTheme.
+ * The countdown is a RemoteViews Chronometer, so the system ticks it. The app refreshes the
+ * widget at each lesson boundary, and every minute during a lesson to move the progress bar.
  */
 class ScheduleWidget : AppWidgetProvider() {
 
@@ -36,8 +40,15 @@ class ScheduleWidget : AppWidgetProvider() {
 
     companion object {
         const val ACTION_REFRESH = "ru.schedule.widget.REFRESH"
+        private const val MINUTE_MS = 60_000L
 
-        /** Called by the app after the timetable changes. */
+        // Fixed bitmap sizes keep each RemoteViews update small.
+        private const val CARD_W = 480
+        private const val CARD_H = 260
+        private const val BAR_W = 300
+        private const val BAR_H = 12
+
+        /** Called by the app after the timetable or the theme changes. */
         fun refreshAll(ctx: Context) {
             val mgr = AppWidgetManager.getInstance(ctx)
             val ids = mgr.getAppWidgetIds(ComponentName(ctx, ScheduleWidget::class.java))
@@ -48,75 +59,153 @@ class ScheduleWidget : AppWidgetProvider() {
             if (ids.isEmpty()) return
             val now = System.currentTimeMillis()
             val lessons = Store.load(ctx)
+            val theme = ThemeStore.load(ctx)
             val occ = occurrences(lessons, now)
             val cur = currentLesson(occ, now)
             val nxt = nextLesson(occ, now)
 
             for (id in ids) {
-                mgr.updateAppWidget(id, buildViews(ctx, now, cur, nxt))
+                mgr.updateAppWidget(id, buildViews(ctx, theme, now, occ, cur, nxt))
             }
-            scheduleNextRefresh(ctx, occ, now)
+            scheduleNextRefresh(ctx, occ, now, inLesson = cur != null)
         }
 
         private fun buildViews(
             ctx: Context,
+            t: WidgetTheme,
             now: Long,
+            occ: List<Occurrence>,
             cur: Occurrence?,
             nxt: Occurrence?
         ): RemoteViews {
-            val views = RemoteViews(ctx.packageName, R.layout.widget_schedule)
+            val v = RemoteViews(ctx.packageName, R.layout.widget_schedule)
 
-            // Tap the widget to open the app.
+            // Tapping the card or the pencil opens the app.
             val openApp = PendingIntent.getActivity(
-                ctx, 0, Intent(ctx, MainActivity::class.java),
-                PendingIntent.FLAG_IMMUTABLE
+                ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
             )
-            views.setOnClickPendingIntent(R.id.widget_root, openApp)
+            v.setOnClickPendingIntent(R.id.w_root, openApp)
+            v.setOnClickPendingIntent(R.id.w_edit, openApp)
+            v.setInt(R.id.w_edit, "setColorFilter", t.text)
 
-            when {
-                cur != null -> {
-                    views.setTextViewText(R.id.w_title, "Сейчас: ${cur.subject}")
-                    views.setTextViewText(R.id.w_sub, subLine(cur, "до ${hm(cur.endMs)}", now))
-                    showCountdown(views, now, cur.endMs)
+            v.setImageViewBitmap(R.id.w_bg, cardBitmap(t))
+            v.setTextColor(R.id.w_label, t.accent)
+            v.setTextColor(R.id.w_pill, t.accent)
+            v.setTextColor(R.id.w_end, t.accent)
+            v.setTextColor(R.id.w_subject, t.text)
+            v.setTextColor(R.id.w_room, fade(t.text, 0xCC))
+            v.setViewVisibility(R.id.w_mascot, if (t.showMascot) View.VISIBLE else View.GONE)
+
+            val focus = cur ?: nxt
+            if (focus == null) {
+                v.setTextViewText(R.id.w_label, "УРОКОВ НЕТ")
+                v.setTextViewText(R.id.w_subject, "Свободно")
+                for (id in listOf(R.id.w_pill, R.id.w_room, R.id.w_end, R.id.w_progress)) {
+                    v.setViewVisibility(id, View.GONE)
                 }
-                nxt != null -> {
-                    views.setTextViewText(R.id.w_title, "Следующий: ${nxt.subject}")
-                    views.setTextViewText(
-                        R.id.w_sub,
-                        subLine(nxt, "${dayLabel(nxt.startMs, now)} в ${hm(nxt.startMs)}", now)
-                    )
-                    showCountdown(views, now, nxt.startMs)
+            } else {
+                val inLesson = cur != null
+                v.setTextViewText(R.id.w_label, if (inLesson) "СЕЙЧАС ИДЁТ УРОК" else "СЛЕДУЮЩИЙ УРОК")
+                v.setTextViewText(
+                    R.id.w_pill,
+                    "${focus.number}-Й УРОК · ${hm(focus.startMs)}–${hm(focus.endMs)}"
+                )
+                v.setViewVisibility(R.id.w_pill, View.VISIBLE)
+                v.setTextViewText(R.id.w_subject, focus.subject)
+
+                if (focus.room.isNotBlank()) {
+                    v.setTextViewText(R.id.w_room, "Кабинет ${focus.room}")
+                    v.setViewVisibility(R.id.w_room, View.VISIBLE)
+                } else {
+                    v.setViewVisibility(R.id.w_room, View.GONE)
                 }
-                else -> {
-                    views.setTextViewText(R.id.w_title, "Уроков нет")
-                    views.setTextViewText(R.id.w_sub, "В ближайшие 8 дней")
-                    views.setViewVisibility(R.id.w_timer, View.GONE)
+
+                if (inLesson) {
+                    showCountdown(v, now, focus.endMs, "До конца %s")
+                } else {
+                    showCountdown(v, now, focus.startMs, "До начала %s")
+                }
+
+                if (inLesson && t.showProgress) {
+                    val total = (focus.endMs - focus.startMs).toFloat().coerceAtLeast(1f)
+                    val pct = (now - focus.startMs) / total
+                    v.setImageViewBitmap(R.id.w_progress, progressBitmap(pct, t.accent))
+                    v.setViewVisibility(R.id.w_progress, View.VISIBLE)
+                } else {
+                    v.setViewVisibility(R.id.w_progress, View.GONE)
                 }
             }
-            return views
-        }
 
-        private fun subLine(o: Occurrence, timePart: String, now: Long): String {
-            val room = if (o.room.isNotBlank()) " · каб. ${o.room}" else ""
-            return "$timePart$room"
+            // Upcoming lessons on the right, after the focused lesson.
+            val anchorEnd = (cur ?: nxt)?.endMs ?: now
+            val rest = occ.filter { it.startMs >= anchorEnd }
+            val count = t.upcomingCount.coerceIn(0, 2)
+            v.setViewVisibility(R.id.w_up_box, if (count > 0 && rest.isNotEmpty()) View.VISIBLE else View.GONE)
+
+            val slots = listOf(
+                Triple(R.id.w_up1, R.id.w_up1_time, R.id.w_up1_subj),
+                Triple(R.id.w_up2, R.id.w_up2_time, R.id.w_up2_subj)
+            )
+            slots.forEachIndexed { i, (box, timeId, subjId) ->
+                if (i < count && i < rest.size) {
+                    val o = rest[i]
+                    val roomPart = if (o.room.isNotBlank()) " · каб. ${o.room}" else ""
+                    v.setViewVisibility(box, View.VISIBLE)
+                    v.setTextColor(timeId, fade(t.text, 0xB3))
+                    v.setTextColor(subjId, t.text)
+                    v.setTextViewText(timeId, "${hm(o.startMs)}–${hm(o.endMs)}$roomPart")
+                    v.setTextViewText(subjId, o.subject)
+                } else {
+                    v.setViewVisibility(box, View.GONE)
+                }
+            }
+            return v
         }
 
         /** Chronometer base is in elapsedRealtime time, so convert the target wall-clock time. */
-        private fun showCountdown(views: RemoteViews, now: Long, targetMs: Long) {
-            views.setViewVisibility(R.id.w_timer, View.VISIBLE)
-            views.setChronometerCountDown(R.id.w_timer, true)
+        private fun showCountdown(v: RemoteViews, now: Long, targetMs: Long, format: String) {
+            v.setViewVisibility(R.id.w_end, View.VISIBLE)
+            v.setChronometerCountDown(R.id.w_end, true)
             val base = SystemClock.elapsedRealtime() + (targetMs - now)
-            views.setChronometer(R.id.w_timer, base, null, true)
+            v.setChronometer(R.id.w_end, base, format, true)
         }
 
-        private fun scheduleNextRefresh(ctx: Context, occ: List<Occurrence>, now: Long) {
+        private fun cardBitmap(t: WidgetTheme): Bitmap {
+            val bmp = Bitmap.createBitmap(CARD_W, CARD_H, Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            // Bitmap is about 1.4 px per dp of the widget's width.
+            val r = t.radiusDp * 1.4f
+            val rect = RectF(1f, 1f, CARD_W - 1f, CARD_H - 1f)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = t.bg }
+            c.drawRoundRect(rect, r, r, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2f
+            paint.color = 0x33FFFFFF
+            c.drawRoundRect(rect, r, r, paint)
+            return bmp
+        }
+
+        private fun progressBitmap(pct: Float, accent: Int): Bitmap {
+            val bmp = Bitmap.createBitmap(BAR_W, BAR_H, Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            val r = BAR_H / 2f
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+            paint.color = 0x33808080
+            c.drawRoundRect(RectF(0f, 0f, BAR_W.toFloat(), BAR_H.toFloat()), r, r, paint)
+            paint.color = accent
+            val fillW = BAR_W * pct.coerceIn(0f, 1f)
+            if (fillW > 0f) c.drawRoundRect(RectF(0f, 0f, fillW, BAR_H.toFloat()), r, r, paint)
+            return bmp
+        }
+
+        private fun scheduleNextRefresh(ctx: Context, occ: List<Occurrence>, now: Long, inLesson: Boolean) {
             val boundaries = occ.flatMap { listOf(it.startMs, it.endMs) }.filter { it > now + 1000 }
-            val at = boundaries.minOrNull() ?: (now + 60 * 60 * 1000L)
+            var at = boundaries.minOrNull() ?: (now + 60 * 60 * 1000L)
+            if (inLesson) at = minOf(at, now + MINUTE_MS) // keeps the progress bar moving
 
             val intent = Intent(ctx, ScheduleWidget::class.java).setAction(ACTION_REFRESH)
             val pi = PendingIntent.getBroadcast(
-                ctx, 0, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                ctx, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             am.setAndAllowWhileIdle(AlarmManager.RTC, at, pi)
@@ -125,19 +214,7 @@ class ScheduleWidget : AppWidgetProvider() {
         private fun hm(ms: Long): String =
             SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(ms))
 
-        private fun dayLabel(ms: Long, now: Long): String {
-            val target = Calendar.getInstance().apply { timeInMillis = ms }
-            val today = Calendar.getInstance().apply { timeInMillis = now }
-            val tomorrow = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }
-            return when {
-                sameDay(target, today) -> "сегодня"
-                sameDay(target, tomorrow) -> "завтра"
-                else -> SimpleDateFormat("EEEE", Locale("ru")).format(Date(ms))
-            }
-        }
-
-        private fun sameDay(a: Calendar, b: Calendar): Boolean =
-            a.get(Calendar.YEAR) == b.get(Calendar.YEAR) &&
-                a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
+        /** Same color with a new alpha (0..255). */
+        private fun fade(color: Int, alpha: Int): Int = (color and 0x00FFFFFF) or (alpha shl 24)
     }
 }

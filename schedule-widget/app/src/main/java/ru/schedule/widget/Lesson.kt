@@ -21,7 +21,8 @@ data class Occurrence(
     val subject: String,
     val room: String,
     val startMs: Long,
-    val endMs: Long
+    val endMs: Long,
+    val number: Int // lesson number within its day, starting at 1
 )
 
 object Store {
@@ -105,9 +106,9 @@ fun occurrences(lessons: List<Lesson>, nowMs: Long, days: Int = 8): List<Occurre
             set(Calendar.MILLISECOND, 0)
         }
         val dow = isoDay(day)
-        for (l in lessons) {
-            if (l.day != dow) continue
-            out.add(Occurrence(l.subject, l.room, atTime(day, l.start), atTime(day, l.end)))
+        val todays = lessons.filter { it.day == dow }.sortedBy { toMinutes(it.start) }
+        todays.forEachIndexed { idx, l ->
+            out.add(Occurrence(l.subject, l.room, atTime(day, l.start), atTime(day, l.end), idx + 1))
         }
     }
     return out.sortedBy { it.startMs }

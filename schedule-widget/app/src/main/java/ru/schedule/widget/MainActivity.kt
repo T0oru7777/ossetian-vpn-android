@@ -2,14 +2,13 @@ package ru.schedule.widget
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.graphics.Color
-import android.graphics.Typeface
+import android.content.Intent
 import android.os.Bundle
 import android.text.InputType
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
-import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -26,45 +25,52 @@ class MainActivity : Activity() {
         "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"
     )
     private val shortDays = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
-    private val palette = listOf("#4f46e5", "#16a34a", "#ea580c", "#0891b2", "#db2777", "#7c3aed", "#ca8a04")
+    private val palette = listOf("#7CB4FF", "#16a34a", "#ea580c", "#0891b2", "#db2777", "#7c3aed", "#ca8a04")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         lessons = Store.load(this)
 
-        val pad = dp(16)
+        val pad = dp(18)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
+            setBackgroundColor(UiColors.BG)
         }
 
-        root.addView(TextView(this).apply {
-            text = "Моё расписание"
-            textSize = 22f
-            setTypeface(null, Typeface.BOLD)
-        })
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(
+            textView("Моё расписание", 24f, UiColors.TEXT, true),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        header.addView(
+            actionButton("Дизайн", false) { startActivity(Intent(this, SettingsActivity::class.java)) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        )
+        root.addView(header)
 
-        root.addView(Button(this).apply {
-            text = "Добавить урок"
-            setOnClickListener { showEditor(null) }
-        })
-
-        root.addView(Button(this).apply {
-            text = "Загрузить расписание 9г (заменит текущее)"
-            setOnClickListener { confirmPreset() }
-        })
-
-        root.addView(TextView(this).apply {
-            text = "Нажмите на урок, чтобы изменить. Долгое нажатие удаляет."
-            textSize = 13f
-            setPadding(0, dp(8), 0, dp(8))
-        })
+        root.addView(
+            actionButton("+ Добавить урок", true) { showEditor(null) },
+            fullWidthParams(14, this)
+        )
+        root.addView(
+            actionButton("Загрузить расписание 9г", false) { confirmPreset() },
+            fullWidthParams(10, this)
+        )
+        root.addView(
+            textView("Нажмите на урок, чтобы изменить. Долгое нажатие удаляет.", 13f, UiColors.MUTED)
+                .apply { setPadding(0, dp(12), 0, dp(12)) }
+        )
 
         listBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(this).apply { addView(listBox) }
-        root.addView(scroll, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
+        root.addView(
+            scroll,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        )
 
         setContentView(root)
         renderList()
@@ -73,67 +79,63 @@ class MainActivity : Activity() {
     private fun renderList() {
         listBox.removeAllViews()
         if (lessons.isEmpty()) {
-            listBox.addView(TextView(this).apply {
-                text = "Уроков пока нет."
-                setPadding(0, dp(16), 0, 0)
-            })
+            listBox.addView(textView("Уроков пока нет", 15f, UiColors.MUTED))
             return
         }
         val sorted = lessons.sortedWith(compareBy<Lesson>({ it.day }, { toMinutes(it.start) }))
-        for (l in sorted) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                setPadding(0, dp(10), 0, dp(10))
-            }
-            row.addView(View(this).apply {
-                setBackgroundColor(parseColor(l.color))
-            }, LinearLayout.LayoutParams(dp(6), ViewGroup.LayoutParams.MATCH_PARENT).apply {
-                rightMargin = dp(12)
-            })
-            val room = if (l.room.isNotBlank()) "  · каб. ${l.room}" else ""
-            row.addView(TextView(this).apply {
-                text = "${shortDays[l.day - 1]}  ${l.start}–${l.end}\n${l.subject}$room"
-                textSize = 15f
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            row.setOnClickListener { showEditor(l) }
-            row.setOnLongClickListener { confirmDelete(l); true }
-            listBox.addView(row)
+        for (l in sorted) listBox.addView(lessonRow(l))
+    }
+
+    private fun lessonRow(l: Lesson): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = rounded(UiColors.CARD, dp(16).toFloat())
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            setOnClickListener { showEditor(l) }
+            setOnLongClickListener { confirmDelete(l); true }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
         }
+        row.addView(
+            View(this).apply { setBackgroundColor(parseLessonColor(l.color)) },
+            LinearLayout.LayoutParams(dp(4), ViewGroup.LayoutParams.MATCH_PARENT).apply { rightMargin = dp(12) }
+        )
+
+        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        info.addView(textView("${shortDays[l.day - 1]}  ${l.start}–${l.end}", 13f, parseLessonColor(l.color)))
+        info.addView(textView(l.subject, 17f, UiColors.TEXT, true))
+        if (l.room.isNotBlank()) info.addView(textView("каб. ${l.room}", 13f, UiColors.MUTED))
+        row.addView(info, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        return row
     }
 
     private fun showEditor(existing: Lesson?) {
-        val ctx = this
-        val form = LinearLayout(ctx).apply {
+        val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(8), dp(16), 0)
         }
 
-        val subject = EditText(ctx).apply {
-            hint = "Предмет"
-            setText(existing?.subject ?: "")
-        }
-        val daySpinner = Spinner(ctx).apply {
-            adapter = ArrayAdapter(ctx, android.R.layout.simple_spinner_dropdown_item, dayNames)
+        val subject = editField("Предмет")
+        subject.setText(existing?.subject ?: "")
+        val daySpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, dayNames)
             setSelection((existing?.day ?: 1) - 1)
         }
-        val start = EditText(ctx).apply {
-            hint = "Начало, например 08:30"
+        val start = editField("Начало, например 08:30").apply {
             inputType = InputType.TYPE_CLASS_TEXT
             setText(existing?.start ?: "")
         }
-        val end = EditText(ctx).apply {
-            hint = "Конец, например 09:15"
+        val end = editField("Конец, например 09:15").apply {
             inputType = InputType.TYPE_CLASS_TEXT
             setText(existing?.end ?: "")
         }
-        val room = EditText(ctx).apply {
-            hint = "Кабинет (необязательно)"
-            setText(existing?.room ?: "")
-        }
+        val room = editField("Кабинет (необязательно)")
+        room.setText(existing?.room ?: "")
 
-        listOf(subject, daySpinner, start, end, room).forEach { form.addView(it) }
+        listOf<View>(subject, daySpinner, start, end, room).forEach { form.addView(it) }
 
-        val dialog = AlertDialog.Builder(ctx)
+        val dialog = dialogBuilder()
             .setTitle(if (existing == null) "Новый урок" else "Изменить урок")
             .setView(form)
             .setPositiveButton("Сохранить", null)
@@ -174,7 +176,7 @@ class MainActivity : Activity() {
     }
 
     private fun confirmDelete(l: Lesson) {
-        AlertDialog.Builder(this)
+        dialogBuilder()
             .setMessage("Удалить урок «${l.subject}»?")
             .setPositiveButton("Удалить") { _, _ ->
                 lessons.removeAll { it.id == l.id }
@@ -185,7 +187,7 @@ class MainActivity : Activity() {
     }
 
     private fun confirmPreset() {
-        AlertDialog.Builder(this)
+        dialogBuilder()
             .setMessage("Заменить всё расписание на расписание 9г?")
             .setPositiveButton("Заменить") { _, _ ->
                 lessons = preset().toMutableList()
@@ -195,6 +197,9 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun dialogBuilder(): AlertDialog.Builder =
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+
     private fun persist() {
         Store.save(this, lessons)
         ScheduleWidget.refreshAll(this)
@@ -202,11 +207,6 @@ class MainActivity : Activity() {
     }
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
-
-    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
-
-    private fun parseColor(hex: String): Int =
-        try { Color.parseColor(hex) } catch (e: IllegalArgumentException) { Color.GRAY }
 
     /** Accepts "8:30" or "08:30" and returns "08:30", or null if invalid. */
     private fun normalizeTime(raw: String): String? {
