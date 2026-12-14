@@ -89,12 +89,12 @@ class ScheduleWidget : AppWidgetProvider() {
             v.setInt(R.id.w_edit, "setColorFilter", t.text)
 
             v.setImageViewBitmap(R.id.w_bg, cardBitmap(t))
+            v.setImageViewBitmap(R.id.w_progress, progressBitmap(0f, t.accent))
             v.setTextColor(R.id.w_label, t.accent)
-            v.setTextColor(R.id.w_pill, t.accent)
-            v.setTextColor(R.id.w_end, t.accent)
+            v.setTextColor(R.id.w_pill, t.highlight)
+            v.setTextColor(R.id.w_end, t.highlight)
             v.setTextColor(R.id.w_subject, t.text)
-            v.setTextColor(R.id.w_room, fade(t.text, 0xCC))
-            v.setViewVisibility(R.id.w_mascot, if (t.showMascot) View.VISIBLE else View.GONE)
+            v.setTextColor(R.id.w_room, t.highlight)
 
             val focus = cur ?: nxt
             if (focus == null) {
