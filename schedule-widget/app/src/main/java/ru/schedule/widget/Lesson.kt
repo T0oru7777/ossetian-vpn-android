@@ -131,7 +131,7 @@ fun preset(): List<Lesson> {
         return Lesson("p${++n}", day, subject, s, e, room, color)
     }
     return listOf(
-        l(1, 1, "РсВ", "23", "#94a3b8"),
+        l(1, 1, "РОВ", "23", "#94a3b8"),
         l(1, 2, "Алгебра", "109", "#4f46e5"),
         l(1, 3, "Биология", "302", "#65a30d"),
         l(1, 4, "Русский язык", "404", "#16a34a"),
