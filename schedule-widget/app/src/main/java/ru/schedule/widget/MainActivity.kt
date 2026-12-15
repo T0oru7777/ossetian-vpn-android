@@ -57,8 +57,12 @@ class MainActivity : Activity() {
             fullWidthParams(14, this)
         )
         root.addView(
-            actionButton("Загрузить расписание 9г", false) { confirmPreset() },
+            actionButton("Загрузить расписание 9г", false) { confirmPreset(preset(), "45 минут") },
             fullWidthParams(10, this)
+        )
+        root.addView(
+            actionButton("Загрузить расписание 9г (уроки 40 минут)", false) { confirmPreset(preset40(), "40 минут") },
+            fullWidthParams(8, this)
         )
         root.addView(
             textView("Нажмите на урок, чтобы изменить. Долгое нажатие удаляет.", 13f, UiColors.MUTED)
@@ -186,11 +190,11 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun confirmPreset() {
+    private fun confirmPreset(list: List<Lesson>, title: String) {
         dialogBuilder()
-            .setMessage("Заменить всё расписание на расписание 9г?")
+            .setMessage("Заменить всё расписание на расписание 9г ($title)?")
             .setPositiveButton("Заменить") { _, _ ->
-                lessons = preset().toMutableList()
+                lessons = list.toMutableList()
                 persist()
             }
             .setNegativeButton("Отмена", null)

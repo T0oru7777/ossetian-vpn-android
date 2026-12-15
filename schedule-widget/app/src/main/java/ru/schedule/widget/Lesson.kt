@@ -121,11 +121,23 @@ fun nextLesson(occ: List<Occurrence>, nowMs: Long): Occurrence? =
     occ.firstOrNull { it.startMs > nowMs }
 
 /** Timetable for class 9г, as read from the printed schedule. Subgroups are separate lessons. */
-fun preset(): List<Lesson> {
-    val slots = listOf(
+/** Class 9g timetable with 45-minute lessons. */
+fun preset(): List<Lesson> = presetWithSlots(
+    listOf(
         "08:30" to "09:15", "09:25" to "10:10", "10:25" to "11:10", "11:25" to "12:10",
         "12:25" to "13:10", "13:20" to "14:05", "14:15" to "15:00"
     )
+)
+
+/** Same class 9g timetable with 40-minute lessons (10-minute breaks, 15 after the second lesson). */
+fun preset40(): List<Lesson> = presetWithSlots(
+    listOf(
+        "08:30" to "09:10", "09:20" to "10:00", "10:15" to "10:55", "11:05" to "11:45",
+        "11:55" to "12:35", "12:45" to "13:25", "13:35" to "14:15"
+    )
+)
+
+private fun presetWithSlots(slots: List<Pair<String, String>>): List<Lesson> {
     var n = 0
     fun l(day: Int, slot: Int, subject: String, room: String, color: String): Lesson {
         val (s, e) = slots[slot - 1]
