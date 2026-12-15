@@ -11,6 +11,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.os.Build
 import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
@@ -104,7 +105,7 @@ class ScheduleWidget : AppWidgetProvider() {
                 }
             } else {
                 val inLesson = cur != null
-                val labelBase = if (inLesson) "СЕЙЧАС ИДЁТ УРОК" else "СЛЕДУЮЩИЙ УРОК"
+                val labelBase = if (inLesson) "СЕЙЧАС" else "СЛЕДУЮЩИЙ"
                 v.setTextViewText(R.id.w_label, "$labelBase · ${focus.number}-Й")
                 v.setTextViewText(R.id.w_subject, subjectWithEmoji(focus.subject))
                 val roomPart = if (focus.room.isNotBlank()) " · каб. ${focus.room}" else ""
@@ -200,7 +201,12 @@ class ScheduleWidget : AppWidgetProvider() {
                 ctx, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            am.setAndAllowWhileIdle(AlarmManager.RTC, at, pi)
+            // Exact alarms keep the widget on time; fall back to inexact if the user denied the permission.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC, at, pi)
+            } else {
+                am.setAndAllowWhileIdle(AlarmManager.RTC, at, pi)
+            }
         }
 
         private fun hm(ms: Long): String =
