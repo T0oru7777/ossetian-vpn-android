@@ -92,6 +92,14 @@
                     android:textSize="22sp"
                     android:textStyle="bold" />
 
+                <TextView
+                    android:id="@+id/w_time"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:maxLines="1"
+                    android:textSize="13sp" />
+
                 <ImageView
                     android:id="@+id/w_progress"
                     android:layout_width="match_parent"

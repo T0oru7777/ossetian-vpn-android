@@ -2,6 +2,7 @@ package ru.schedule.widget
 
 import android.app.Activity
 import android.os.Bundle
+import android.view.ViewGroup
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -10,7 +11,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 
-/** Lets the user restyle the widget: colors, corner radius, progress bar, list size. */
+/** Restyle the widget: colors, presets, three custom slots, corner radius, list size, progress bar. */
 class SettingsActivity : Activity() {
 
     private lateinit var accentEdit: EditText
@@ -41,7 +42,7 @@ class SettingsActivity : Activity() {
         highlightEdit = editField("#6EE7A0").also { root.addView(it) }
         root.addView(hint("Цвет фона карточки"))
         bgEdit = editField("#E6141A26").also { root.addView(it) }
-        root.addView(hint("Цвет названия урока"))
+        root.addView(hint("Цвет названия урока и времени"))
         textEdit = editField("#FFFFFFFF").also { root.addView(it) }
 
         radiusLabel = hint("")
@@ -67,14 +68,22 @@ class SettingsActivity : Activity() {
         root.addView(progressBox)
 
         root.addView(hint("Готовые темы"))
-        root.addView(actionButton("Тёмная (как на макете)", false) { applyTheme(WidgetTheme.DARK) },
-            fullWidthParams(0, this))
-        root.addView(actionButton("Светлая", false) { applyTheme(WidgetTheme.LIGHT) },
-            fullWidthParams(8, this))
-        root.addView(actionButton("Фиолетовая", false) { applyTheme(WidgetTheme.PURPLE) },
-            fullWidthParams(8, this))
+        val presets = listOf(
+            "Тёмная" to WidgetTheme.DARK,
+            "Чёрная" to WidgetTheme.BLACK,
+            "Серая" to WidgetTheme.GREY,
+            "Светлая" to WidgetTheme.LIGHT,
+            "Фиолетовая" to WidgetTheme.PURPLE
+        )
+        presets.forEach { (name, theme) ->
+            root.addView(actionButton(name, false) { applyTheme(theme) }, fullWidthParams(6, this))
+        }
 
-        root.addView(actionButton("Сохранить", true) { save() }, fullWidthParams(18, this))
+        root.addView(hint("Свои темы: сохраните текущие цвета в слот и загрузите его позже"))
+        root.addView(slotRow("Сохранить в:") { i -> saveSlot(i) }, fullWidthParams(0, this))
+        root.addView(slotRow("Загрузить:") { i -> loadSlot(i) }, fullWidthParams(6, this))
+
+        root.addView(actionButton("Сохранить и применить к виджету", true) { save() }, fullWidthParams(18, this))
 
         setContentView(ScrollView(this).apply { addView(root) })
         applyTheme(ThemeStore.load(this))
@@ -82,6 +91,23 @@ class SettingsActivity : Activity() {
 
     private fun hint(text: String): TextView =
         textView(text, 13f, UiColors.MUTED).apply { setPadding(0, dp(12), 0, dp(4)) }
+
+    /** Row with one button per slot: "Своя 1", "Своя 2", "Своя 3". */
+    private fun slotRow(caption: String, onTap: (Int) -> Unit): LinearLayout {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        row.addView(textView(caption, 13f, UiColors.MUTED))
+        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for (i in 1..ThemeStore.SLOTS) {
+            buttons.addView(
+                actionButton("Своя $i", false) { onTap(i) },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (i > 1) leftMargin = dp(6)
+                }
+            )
+        }
+        row.addView(buttons)
+        return row
+    }
 
     private fun applyTheme(t: WidgetTheme) {
         accentEdit.setText(colorToHex(t.accent))
@@ -95,27 +121,45 @@ class SettingsActivity : Activity() {
         progressBox.isChecked = t.showProgress
     }
 
-    private fun save() {
+    /** Reads the form, or shows an error and returns null. */
+    private fun readForm(): WidgetTheme? {
         val accent = parseHexColor(accentEdit.text.toString())
         val highlight = parseHexColor(highlightEdit.text.toString())
         val bg = parseHexColor(bgEdit.text.toString())
         val text = parseHexColor(textEdit.text.toString())
         if (accent == null || highlight == null || bg == null || text == null) {
             Toast.makeText(this, "Проверьте цвета, например #7CB4FF", Toast.LENGTH_LONG).show()
-            return
+            return null
         }
-        ThemeStore.save(
-            this,
-            WidgetTheme(
-                accent = accent,
-                highlight = highlight,
-                bg = bg,
-                text = text,
-                radiusDp = radiusSeek.progress,
-                showProgress = progressBox.isChecked,
-                upcomingCount = upcomingSeek.progress
-            )
+        return WidgetTheme(
+            accent = accent,
+            highlight = highlight,
+            bg = bg,
+            text = text,
+            radiusDp = radiusSeek.progress,
+            showProgress = progressBox.isChecked,
+            upcomingCount = upcomingSeek.progress
         )
+    }
+
+    private fun saveSlot(i: Int) {
+        val t = readForm() ?: return
+        ThemeStore.saveSlot(this, i, t)
+        Toast.makeText(this, "Сохранено в «Своя $i»", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun loadSlot(i: Int) {
+        val t = ThemeStore.loadSlot(this, i)
+        if (t == null) {
+            Toast.makeText(this, "«Своя $i» пока пуста", Toast.LENGTH_SHORT).show()
+        } else {
+            applyTheme(t)
+        }
+    }
+
+    private fun save() {
+        val t = readForm() ?: return
+        ThemeStore.save(this, t)
         ScheduleWidget.refreshAll(this)
         Toast.makeText(this, "Сохранено. Виджет обновлён.", Toast.LENGTH_SHORT).show()
         finish()

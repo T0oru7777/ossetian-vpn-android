@@ -94,24 +94,24 @@ class ScheduleWidget : AppWidgetProvider() {
             v.setTextColor(R.id.w_pill, t.highlight)
             v.setTextColor(R.id.w_end, t.highlight)
             v.setTextColor(R.id.w_subject, t.text)
+            v.setTextColor(R.id.w_time, fade(t.text, 0xD9))
             v.setTextColor(R.id.w_room, t.highlight)
 
             val focus = cur ?: nxt
             if (focus == null) {
                 v.setTextViewText(R.id.w_label, "УРОКОВ НЕТ")
                 v.setTextViewText(R.id.w_subject, "Свободно")
-                for (id in listOf(R.id.w_pill, R.id.w_room, R.id.w_end, R.id.w_progress)) {
+                for (id in listOf(R.id.w_pill, R.id.w_time, R.id.w_room, R.id.w_end, R.id.w_progress)) {
                     v.setViewVisibility(id, View.GONE)
                 }
             } else {
                 val inLesson = cur != null
                 v.setTextViewText(R.id.w_label, if (inLesson) "СЕЙЧАС ИДЁТ УРОК" else "СЛЕДУЮЩИЙ УРОК")
-                v.setTextViewText(
-                    R.id.w_pill,
-                    "${focus.number}-Й УРОК · ${hm(focus.startMs)}–${hm(focus.endMs)}"
-                )
+                v.setTextViewText(R.id.w_pill, "${focus.number}-Й УРОК")
                 v.setViewVisibility(R.id.w_pill, View.VISIBLE)
                 v.setTextViewText(R.id.w_subject, focus.subject)
+                v.setTextViewText(R.id.w_time, "${hm(focus.startMs)} – ${hm(focus.endMs)}")
+                v.setViewVisibility(R.id.w_time, View.VISIBLE)
 
                 if (focus.room.isNotBlank()) {
                     v.setTextViewText(R.id.w_room, "Кабинет ${focus.room}")
@@ -126,9 +126,10 @@ class ScheduleWidget : AppWidgetProvider() {
                     showCountdown(v, now, focus.startMs, "До начала %s")
                 }
 
-                if (inLesson && t.showProgress) {
+                if (t.showProgress) {
+                    // Fill shows how much of the lesson has passed; empty before the lesson starts.
                     val total = (focus.endMs - focus.startMs).toFloat().coerceAtLeast(1f)
-                    val pct = (now - focus.startMs) / total
+                    val pct = if (inLesson) (now - focus.startMs) / total else 0f
                     v.setImageViewBitmap(R.id.w_progress, progressBitmap(pct, t.accent))
                     v.setViewVisibility(R.id.w_progress, View.VISIBLE)
                 } else {

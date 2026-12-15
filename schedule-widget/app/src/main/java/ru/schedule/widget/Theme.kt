@@ -1,6 +1,7 @@
 package ru.schedule.widget
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.Color
 
 /** Widget appearance. Colors are ARGB ints; bg may be semi-transparent. */
@@ -19,6 +20,24 @@ data class WidgetTheme(
             highlight = 0xFF6EE7A0.toInt(),
             bg = 0xE6141A26.toInt(),
             text = 0xFFFFFFFF.toInt(),
+            radiusDp = 26,
+            showProgress = true,
+            upcomingCount = 2
+        )
+        val BLACK = WidgetTheme(
+            accent = 0xFFE5E7EB.toInt(),
+            highlight = 0xFFFFFFFF.toInt(),
+            bg = 0xF2000000.toInt(),
+            text = 0xFFFFFFFF.toInt(),
+            radiusDp = 26,
+            showProgress = true,
+            upcomingCount = 2
+        )
+        val GREY = WidgetTheme(
+            accent = 0xFFCBD5E1.toInt(),
+            highlight = 0xFFE2E8F0.toInt(),
+            bg = 0xE6374151.toInt(),
+            text = 0xFFF8FAFC.toInt(),
             radiusDp = 26,
             showProgress = true,
             upcomingCount = 2
@@ -44,34 +63,52 @@ data class WidgetTheme(
     }
 }
 
+/** Current theme plus three user-defined slots ("Своя 1..3"). */
 object ThemeStore {
     private const val PREFS = "widget_theme"
+    const val SLOTS = 3
 
-    fun load(ctx: Context): WidgetTheme {
-        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val d = WidgetTheme.DARK
-        return WidgetTheme(
-            accent = p.getInt("accent", d.accent),
-            highlight = p.getInt("highlight", d.highlight),
-            bg = p.getInt("bg", d.bg),
-            text = p.getInt("text", d.text),
-            radiusDp = p.getInt("radius", d.radiusDp),
-            showProgress = p.getBoolean("progress", d.showProgress),
-            upcomingCount = p.getInt("upcoming", d.upcomingCount)
-        )
-    }
+    private fun prefs(ctx: Context): SharedPreferences =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun load(ctx: Context): WidgetTheme = read(prefs(ctx), "", WidgetTheme.DARK)
 
     fun save(ctx: Context, t: WidgetTheme) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putInt("accent", t.accent)
-            .putInt("highlight", t.highlight)
-            .putInt("bg", t.bg)
-            .putInt("text", t.text)
-            .putInt("radius", t.radiusDp)
-            .putBoolean("progress", t.showProgress)
-            .putInt("upcoming", t.upcomingCount)
+        write(prefs(ctx).edit(), "", t).apply()
+    }
+
+    fun saveSlot(ctx: Context, slot: Int, t: WidgetTheme) {
+        write(prefs(ctx).edit(), "s${slot}_", t)
+            .putBoolean("s${slot}_set", true)
             .apply()
     }
+
+    /** Returns null if the slot was never saved. */
+    fun loadSlot(ctx: Context, slot: Int): WidgetTheme? {
+        val p = prefs(ctx)
+        if (!p.getBoolean("s${slot}_set", false)) return null
+        return read(p, "s${slot}_", WidgetTheme.DARK)
+    }
+
+    private fun read(p: SharedPreferences, pre: String, d: WidgetTheme): WidgetTheme =
+        WidgetTheme(
+            accent = p.getInt(pre + "accent", d.accent),
+            highlight = p.getInt(pre + "highlight", d.highlight),
+            bg = p.getInt(pre + "bg", d.bg),
+            text = p.getInt(pre + "text", d.text),
+            radiusDp = p.getInt(pre + "radius", d.radiusDp),
+            showProgress = p.getBoolean(pre + "progress", d.showProgress),
+            upcomingCount = p.getInt(pre + "upcoming", d.upcomingCount)
+        )
+
+    private fun write(e: SharedPreferences.Editor, pre: String, t: WidgetTheme): SharedPreferences.Editor =
+        e.putInt(pre + "accent", t.accent)
+            .putInt(pre + "highlight", t.highlight)
+            .putInt(pre + "bg", t.bg)
+            .putInt(pre + "text", t.text)
+            .putInt(pre + "radius", t.radiusDp)
+            .putBoolean(pre + "progress", t.showProgress)
+            .putInt(pre + "upcoming", t.upcomingCount)
 }
 
 fun colorToHex(c: Int): String = String.format("#%08X", c)
