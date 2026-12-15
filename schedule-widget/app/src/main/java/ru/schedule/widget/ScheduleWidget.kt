@@ -109,7 +109,7 @@ class ScheduleWidget : AppWidgetProvider() {
                 v.setTextViewText(R.id.w_label, if (inLesson) "СЕЙЧАС ИДЁТ УРОК" else "СЛЕДУЮЩИЙ УРОК")
                 v.setTextViewText(R.id.w_pill, "${focus.number}-Й УРОК")
                 v.setViewVisibility(R.id.w_pill, View.VISIBLE)
-                v.setTextViewText(R.id.w_subject, focus.subject)
+                v.setTextViewText(R.id.w_subject, subjectWithEmoji(focus.subject))
                 v.setTextViewText(R.id.w_time, "${hm(focus.startMs)} – ${hm(focus.endMs)}")
                 v.setViewVisibility(R.id.w_time, View.VISIBLE)
 
@@ -155,7 +155,7 @@ class ScheduleWidget : AppWidgetProvider() {
                     v.setTextColor(timeId, fade(t.text, 0xB3))
                     v.setTextColor(subjId, t.text)
                     v.setTextViewText(timeId, "${hm(o.startMs)}–${hm(o.endMs)}$roomPart")
-                    v.setTextViewText(subjId, o.subject)
+                    v.setTextViewText(subjId, subjectWithEmoji(o.subject))
                 } else {
                     v.setViewVisibility(box, View.GONE)
                 }

@@ -104,7 +104,7 @@ class MainActivity : Activity() {
 
         val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         info.addView(textView("${shortDays[l.day - 1]}  ${l.start}–${l.end}", 13f, parseLessonColor(l.color)))
-        info.addView(textView(l.subject, 17f, UiColors.TEXT, true))
+        info.addView(textView(subjectWithEmoji(l.subject), 17f, UiColors.TEXT, true))
         if (l.room.isNotBlank()) info.addView(textView("каб. ${l.room}", 13f, UiColors.MUTED))
         row.addView(info, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         return row

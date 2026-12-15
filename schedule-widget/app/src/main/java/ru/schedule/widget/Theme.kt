@@ -27,7 +27,7 @@ data class WidgetTheme(
         val BLACK = WidgetTheme(
             accent = 0xFFE5E7EB.toInt(),
             highlight = 0xFFFFFFFF.toInt(),
-            bg = 0xF2000000.toInt(),
+            bg = 0xB3000000.toInt(),
             text = 0xFFFFFFFF.toInt(),
             radiusDp = 26,
             showProgress = true,

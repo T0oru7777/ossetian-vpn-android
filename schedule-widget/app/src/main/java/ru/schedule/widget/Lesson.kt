@@ -180,3 +180,17 @@ fun preset(): List<Lesson> {
         l(6, 6, "История", "407", "#b45309")
     )
 }
+
+/** Adds an emoji in front of the subject name for display. The stored name stays the same. */
+fun subjectWithEmoji(name: String): String {
+    val n = name.lowercase()
+    val map = listOf(
+        "физкульт" to "🏃", "физ-ра" to "🏃", "физик" to "⚡",
+        "алгебр" to "➗", "геометр" to "📐", "рус" to "📝", "литер" to "📚",
+        "англ" to "🇬🇧", "осет" to "🗣️", "информ" to "💻", "истор" to "🏛️",
+        "географ" to "🌍", "обществ" to "🤝", "хими" to "🧪", "биолог" to "🧬",
+        "труд" to "🛠️", "обзр" to "🛡️", "вис" to "🧩"
+    )
+    val emoji = map.firstOrNull { n.contains(it.first) }?.second ?: "📘"
+    return "$emoji $name"
+}
