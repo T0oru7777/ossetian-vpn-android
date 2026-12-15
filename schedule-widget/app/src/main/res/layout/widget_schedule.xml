@@ -14,7 +14,10 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:padding="14dp">
+        android:paddingLeft="12dp"
+        android:paddingTop="10dp"
+        android:paddingRight="12dp"
+        android:paddingBottom="10dp">
 
         <!-- Top row: status label, countdown pill, edit button -->
         <LinearLayout
@@ -28,6 +31,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:ellipsize="end"
                 android:maxLines="1"
                 android:text="СЕЙЧАС ИДЁТ УРОК"
                 android:textSize="11sp"
@@ -38,20 +42,20 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/pill_bg"
-                android:paddingLeft="10dp"
-                android:paddingTop="3dp"
-                android:paddingRight="10dp"
-                android:paddingBottom="3dp"
+                android:paddingLeft="8dp"
+                android:paddingTop="2dp"
+                android:paddingRight="8dp"
+                android:paddingBottom="2dp"
                 android:textSize="11sp"
                 android:textStyle="bold" />
 
             <ImageView
                 android:id="@+id/w_edit"
-                android:layout_width="30dp"
-                android:layout_height="30dp"
-                android:layout_marginLeft="8dp"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginLeft="6dp"
                 android:background="@drawable/pill_bg"
-                android:padding="7dp"
+                android:padding="6dp"
                 android:src="@drawable/ic_pencil" />
         </LinearLayout>
 
@@ -60,45 +64,32 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:orientation="horizontal">
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1.3"
+                android:layout_weight="1.5"
                 android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/w_pill"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/pill_bg"
-                    android:maxLines="1"
-                    android:paddingLeft="10dp"
-                    android:paddingTop="3dp"
-                    android:paddingRight="10dp"
-                    android:paddingBottom="3dp"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/w_subject"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:textSize="22sp"
+                    android:textSize="20sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/w_time"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
+                    android:ellipsize="end"
                     android:maxLines="1"
-                    android:textSize="13sp" />
+                    android:textSize="12sp" />
 
                 <ImageView
                     android:id="@+id/w_progress"
@@ -112,7 +103,7 @@
                 android:id="@+id/w_up_box"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_marginLeft="10dp"
+                android:layout_marginLeft="8dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
@@ -120,10 +111,13 @@
                     android:id="@+id/w_up1"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="6dp"
+                    android:layout_marginBottom="4dp"
                     android:background="@drawable/card_bg"
                     android:orientation="vertical"
-                    android:padding="7dp">
+                    android:paddingLeft="7dp"
+                    android:paddingTop="4dp"
+                    android:paddingRight="7dp"
+                    android:paddingBottom="4dp">
 
                     <TextView
                         android:id="@+id/w_up1_time"
@@ -147,7 +141,10 @@
                     android:layout_height="wrap_content"
                     android:background="@drawable/card_bg"
                     android:orientation="vertical"
-                    android:padding="7dp">
+                    android:paddingLeft="7dp"
+                    android:paddingTop="4dp"
+                    android:paddingRight="7dp"
+                    android:paddingBottom="4dp">
 
                     <TextView
                         android:id="@+id/w_up2_time"
@@ -166,21 +163,6 @@
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
-
-        <!-- Bottom row: room -->
-        <TextView
-            android:id="@+id/w_room"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/pill_bg"
-            android:maxLines="1"
-            android:paddingLeft="10dp"
-            android:paddingTop="3dp"
-            android:paddingRight="10dp"
-            android:paddingBottom="3dp"
-            android:textSize="11sp"
-            android:textStyle="bold" />
     </LinearLayout>
 
 </FrameLayout>

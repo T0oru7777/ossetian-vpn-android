@@ -91,34 +91,25 @@ class ScheduleWidget : AppWidgetProvider() {
             v.setImageViewBitmap(R.id.w_bg, cardBitmap(t))
             v.setImageViewBitmap(R.id.w_progress, progressBitmap(0f, t.accent))
             v.setTextColor(R.id.w_label, t.accent)
-            v.setTextColor(R.id.w_pill, t.highlight)
             v.setTextColor(R.id.w_end, t.highlight)
             v.setTextColor(R.id.w_subject, t.text)
             v.setTextColor(R.id.w_time, fade(t.text, 0xD9))
-            v.setTextColor(R.id.w_room, t.highlight)
 
             val focus = cur ?: nxt
             if (focus == null) {
                 v.setTextViewText(R.id.w_label, "УРОКОВ НЕТ")
                 v.setTextViewText(R.id.w_subject, "Свободно")
-                for (id in listOf(R.id.w_pill, R.id.w_time, R.id.w_room, R.id.w_end, R.id.w_progress)) {
+                for (id in listOf(R.id.w_time, R.id.w_end, R.id.w_progress)) {
                     v.setViewVisibility(id, View.GONE)
                 }
             } else {
                 val inLesson = cur != null
-                v.setTextViewText(R.id.w_label, if (inLesson) "СЕЙЧАС ИДЁТ УРОК" else "СЛЕДУЮЩИЙ УРОК")
-                v.setTextViewText(R.id.w_pill, "${focus.number}-Й УРОК")
-                v.setViewVisibility(R.id.w_pill, View.VISIBLE)
+                val labelBase = if (inLesson) "СЕЙЧАС ИДЁТ УРОК" else "СЛЕДУЮЩИЙ УРОК"
+                v.setTextViewText(R.id.w_label, "$labelBase · ${focus.number}-Й")
                 v.setTextViewText(R.id.w_subject, subjectWithEmoji(focus.subject))
-                v.setTextViewText(R.id.w_time, "${hm(focus.startMs)} – ${hm(focus.endMs)}")
+                val roomPart = if (focus.room.isNotBlank()) " · каб. ${focus.room}" else ""
+                v.setTextViewText(R.id.w_time, "${hm(focus.startMs)} – ${hm(focus.endMs)}$roomPart")
                 v.setViewVisibility(R.id.w_time, View.VISIBLE)
-
-                if (focus.room.isNotBlank()) {
-                    v.setTextViewText(R.id.w_room, "Кабинет ${focus.room}")
-                    v.setViewVisibility(R.id.w_room, View.VISIBLE)
-                } else {
-                    v.setViewVisibility(R.id.w_room, View.GONE)
-                }
 
                 if (inLesson) {
                     showCountdown(v, now, focus.endMs, "До конца %s")
