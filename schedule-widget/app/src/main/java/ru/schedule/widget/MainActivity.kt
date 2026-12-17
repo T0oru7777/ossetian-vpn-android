@@ -27,6 +27,12 @@ class MainActivity : Activity() {
     private val shortDays = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
     private val palette = listOf("#7CB4FF", "#16a34a", "#ea580c", "#0891b2", "#db2777", "#7c3aed", "#ca8a04")
 
+    override fun onResume() {
+        super.onResume()
+        // Opening the app also corrects a widget that fell behind.
+        ScheduleWidget.refreshAll(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         lessons = Store.load(this)

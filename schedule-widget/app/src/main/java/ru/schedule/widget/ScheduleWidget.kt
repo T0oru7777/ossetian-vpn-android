@@ -32,7 +32,8 @@ class ScheduleWidget : AppWidgetProvider() {
     }
 
     override fun onReceive(ctx: Context, intent: Intent) {
-        if (intent.action == ACTION_REFRESH) {
+        // Refresh on our own alarm and whenever the user unlocks the phone, so a missed alarm is corrected quickly.
+        if (intent.action == ACTION_REFRESH || intent.action == Intent.ACTION_USER_PRESENT) {
             refreshAll(ctx)
             return
         }
