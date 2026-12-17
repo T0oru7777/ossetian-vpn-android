@@ -11,7 +11,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
-import android.os.Build
 import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
@@ -193,20 +192,21 @@ class ScheduleWidget : AppWidgetProvider() {
         }
 
         private fun scheduleNextRefresh(ctx: Context, occ: List<Occurrence>, now: Long, inLesson: Boolean) {
-            val boundaries = occ.flatMap { listOf(it.startMs, it.endMs) }.filter { it > now + 1000 }
-            var at = boundaries.minOrNull() ?: (now + 60 * 60 * 1000L)
-            if (inLesson) at = minOf(at, now + MINUTE_MS) // keeps the progress bar moving
-
-            val intent = Intent(ctx, ScheduleWidget::class.java).setAction(ACTION_REFRESH)
-            val pi = PendingIntent.getBroadcast(
-                ctx, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
             val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            // Exact alarms keep the widget on time; fall back to inexact if the user denied the permission.
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()) {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC, at, pi)
-            } else {
-                am.setAndAllowWhileIdle(AlarmManager.RTC, at, pi)
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            fun refreshIntent(code: Int) = PendingIntent.getBroadcast(
+                ctx, code, Intent(ctx, ScheduleWidget::class.java).setAction(ACTION_REFRESH), flags
+            )
+
+            // Lesson start or end. An alarm-clock alarm is not delayed by battery saving or doze.
+            val boundaries = occ.flatMap { listOf(it.startMs, it.endMs) }.filter { it > now + 1000 }
+            val at = boundaries.minOrNull() ?: (now + 60 * 60 * 1000L)
+            val showIntent = PendingIntent.getActivity(ctx, 2, Intent(ctx, MainActivity::class.java), flags)
+            am.setAlarmClock(AlarmManager.AlarmClockInfo(at, showIntent), refreshIntent(0))
+
+            // During a lesson, a minute tick keeps the progress bar moving. It is not critical, so it may be late.
+            if (inLesson) {
+                am.setAndAllowWhileIdle(AlarmManager.RTC, now + MINUTE_MS, refreshIntent(1))
             }
         }
 
