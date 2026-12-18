@@ -71,6 +71,10 @@ class MainActivity : Activity() {
             fullWidthParams(8, this)
         )
         root.addView(
+            actionButton("Загрузить расписание 9г (уроки 35 минут)", false) { confirmPreset(preset35(), "35 минут") },
+            fullWidthParams(8, this)
+        )
+        root.addView(
             textView("Нажмите на урок, чтобы изменить. Долгое нажатие удаляет.", 13f, UiColors.MUTED)
                 .apply { setPadding(0, dp(12), 0, dp(12)) }
         )

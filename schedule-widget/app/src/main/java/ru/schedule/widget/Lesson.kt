@@ -137,6 +137,14 @@ fun preset40(): List<Lesson> = presetWithSlots(
     )
 )
 
+/** Same class 9g timetable with 35-minute lessons (10-minute breaks, 15 after the second lesson). */
+fun preset35(): List<Lesson> = presetWithSlots(
+    listOf(
+        "08:30" to "09:05", "09:15" to "09:50", "10:05" to "10:40", "10:50" to "11:25",
+        "11:35" to "12:10", "12:20" to "12:55", "13:05" to "13:40"
+    )
+)
+
 private fun presetWithSlots(slots: List<Pair<String, String>>): List<Lesson> {
     var n = 0
     fun l(day: Int, slot: Int, subject: String, room: String, color: String): Lesson {
