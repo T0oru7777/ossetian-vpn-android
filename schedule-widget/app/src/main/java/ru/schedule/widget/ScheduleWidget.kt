@@ -87,6 +87,14 @@ class ScheduleWidget : AppWidgetProvider() {
             )
             v.setOnClickPendingIntent(R.id.w_root, openApp)
             v.setOnClickPendingIntent(R.id.w_edit, openApp)
+            // Every part of the card opens the app, so a tap anywhere works.
+            for (id in listOf(
+                R.id.w_bg, R.id.w_label, R.id.w_end, R.id.w_subject, R.id.w_time, R.id.w_progress,
+                R.id.w_up_box, R.id.w_up1, R.id.w_up2, R.id.w_up1_time, R.id.w_up1_subj,
+                R.id.w_up2_time, R.id.w_up2_subj
+            )) {
+                v.setOnClickPendingIntent(id, openApp)
+            }
             v.setInt(R.id.w_edit, "setColorFilter", t.text)
 
             v.setImageViewBitmap(R.id.w_bg, cardBitmap(t))
