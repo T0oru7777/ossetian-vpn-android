@@ -9,17 +9,19 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import java.util.Calendar
 
 class MainActivity : Activity() {
 
     private lateinit var lessons: MutableList<Lesson>
     private lateinit var listBox: LinearLayout
+    private lateinit var dayRow: LinearLayout
+    private var selectedDay = todayIso()
 
     private val dayNames = listOf(
         "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"
@@ -44,70 +46,84 @@ class MainActivity : Activity() {
             setBackgroundColor(UiColors.BG)
         }
 
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        header.addView(
-            textView("Моё расписание", 24f, UiColors.TEXT, true),
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        )
-        header.addView(
-            actionButton("Дизайн", false) { startActivity(Intent(this, SettingsActivity::class.java)) },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        )
-        root.addView(header)
+        root.addView(textView("Моё расписание", 24f, UiColors.TEXT, true))
 
         root.addView(
-            actionButton("+ Добавить урок", true) { showEditor(null) },
-            fullWidthParams(14, this)
-        )
-        root.addView(
-            actionButton("Загрузить расписание 9г", false) { confirmPreset(preset(), "45 минут") },
+            actionButton("Дизайн виджета: цвета, фон, скругление", false) {
+                startActivity(Intent(this, SettingsActivity::class.java))
+            },
             fullWidthParams(10, this)
         )
         root.addView(
-            actionButton("Загрузить расписание 9г (уроки 40 минут)", false) { confirmPreset(preset40(), "40 минут") },
+            actionButton("+ Добавить урок", true) { showEditor(null) },
             fullWidthParams(8, this)
         )
-        root.addView(
-            actionButton("Загрузить расписание 9г (уроки 35 минут)", false) { confirmPreset(preset35(), "35 минут") },
-            fullWidthParams(8, this)
+
+        val presetButtons = listOf(
+            Triple("Загрузить 9г (45 минут)", "45 минут") { preset() },
+            Triple("Загрузить 9г (40 минут)", "40 минут") { preset40() },
+            Triple("Загрузить 9г (35 минут)", "35 минут") { preset35() }
         )
+        for ((label, title, make) in presetButtons) {
+            root.addView(
+                actionButton(label, false) { confirmPreset(make(), title) },
+                fullWidthParams(6, this)
+            )
+        }
+
+        dayRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        root.addView(dayRow, fullWidthParams(14, this))
+
         root.addView(
-            textView("Нажмите на урок, чтобы изменить. Долгое нажатие удаляет.", 13f, UiColors.MUTED)
-                .apply { setPadding(0, dp(12), 0, dp(12)) }
+            textView("Нажмите на урок, чтобы изменить. Долгое нажатие удаляет.", 12f, UiColors.MUTED)
+                .apply { setPadding(0, dp(10), 0, dp(4)) }
         )
 
         listBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(this).apply { addView(listBox) }
-        root.addView(
-            scroll,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-        )
+        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
         setContentView(root)
+        renderDayRow()
         renderList()
+    }
+
+    /** Row of day buttons Пн … Вс. The selected day's lessons are shown below. */
+    private fun renderDayRow() {
+        dayRow.removeAllViews()
+        for (d in 1..7) {
+            val selected = d == selectedDay
+            val chip = textView(shortDays[d - 1], 14f, if (selected) UiColors.BG else UiColors.TEXT, true).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(9), 0, dp(9))
+                background = rounded(if (selected) UiColors.ACCENT else UiColors.CARD, dp(12).toFloat())
+                setOnClickListener {
+                    selectedDay = d
+                    renderDayRow()
+                    renderList()
+                }
+            }
+            dayRow.addView(
+                chip,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (d > 1) leftMargin = dp(4)
+                }
+            )
+        }
     }
 
     private fun renderList() {
         listBox.removeAllViews()
-        if (lessons.isEmpty()) {
-            listBox.addView(textView("Уроков пока нет", 15f, UiColors.MUTED))
+        listBox.addView(
+            textView(dayNames[selectedDay - 1], 18f, UiColors.ACCENT, true)
+                .apply { setPadding(0, dp(6), 0, dp(8)) }
+        )
+        val dayLessons = lessons.filter { it.day == selectedDay }.sortedBy { toMinutes(it.start) }
+        if (dayLessons.isEmpty()) {
+            listBox.addView(textView("В этот день уроков нет", 15f, UiColors.MUTED))
             return
         }
-        val sorted = lessons.sortedWith(compareBy<Lesson>({ it.day }, { toMinutes(it.start) }))
-        var lastDay = -1
-        for (l in sorted) {
-            if (l.day != lastDay) {
-                lastDay = l.day
-                listBox.addView(
-                    textView(dayNames[l.day - 1], 15f, UiColors.ACCENT, true)
-                        .apply { setPadding(0, dp(14), 0, dp(6)) }
-                )
-            }
-            listBox.addView(lessonRow(l))
-        }
+        for (l in dayLessons) listBox.addView(lessonRow(l))
     }
 
     private fun lessonRow(l: Lesson): View {
@@ -127,7 +143,7 @@ class MainActivity : Activity() {
         )
 
         val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        info.addView(textView("${shortDays[l.day - 1]}  ${l.start}–${l.end}", 13f, parseLessonColor(l.color)))
+        info.addView(textView("${l.start} – ${l.end}", 13f, parseLessonColor(l.color)))
         info.addView(textView(subjectWithEmoji(l.subject), 17f, UiColors.TEXT, true))
         if (l.room.isNotBlank()) info.addView(textView("каб. ${l.room}", 13f, UiColors.MUTED))
         row.addView(info, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -144,7 +160,7 @@ class MainActivity : Activity() {
         subject.setText(existing?.subject ?: "")
         val daySpinner = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, dayNames)
-            setSelection((existing?.day ?: 1) - 1)
+            setSelection((existing?.day ?: selectedDay) - 1)
         }
         val start = editField("Начало, например 08:30").apply {
             inputType = InputType.TYPE_CLASS_TEXT
@@ -190,6 +206,7 @@ class MainActivity : Activity() {
                         } else {
                             lessons.add(item)
                         }
+                        selectedDay = item.day
                         persist()
                         dialog.dismiss()
                     }
@@ -227,6 +244,7 @@ class MainActivity : Activity() {
     private fun persist() {
         Store.save(this, lessons)
         ScheduleWidget.refreshAll(this)
+        renderDayRow()
         renderList()
     }
 
@@ -239,5 +257,11 @@ class MainActivity : Activity() {
         val min = m.groupValues[2].toInt()
         if (h > 23 || min > 59) return null
         return "%02d:%02d".format(h, min)
+    }
+
+    /** Today as 1 = Monday ... 7 = Sunday. */
+    private fun todayIso(): Int {
+        val c = Calendar.getInstance()
+        return ((c.get(Calendar.DAY_OF_WEEK) + 5) % 7) + 1
     }
 }
