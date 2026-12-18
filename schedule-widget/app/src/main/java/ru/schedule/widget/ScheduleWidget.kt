@@ -12,6 +12,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.SystemClock
+import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
 import java.text.SimpleDateFormat
@@ -44,16 +45,22 @@ class ScheduleWidget : AppWidgetProvider() {
         private const val MINUTE_MS = 60_000L
 
         // Fixed bitmap sizes keep each RemoteViews update small.
-        private const val CARD_W = 480
-        private const val CARD_H = 260
+        // Kept small: RemoteViews sends bitmaps through a binder call with a ~1 MB limit.
+        private const val CARD_W = 240
+        private const val CARD_H = 130
         private const val BAR_W = 300
         private const val BAR_H = 12
 
         /** Called by the app after the timetable or the theme changes. */
         fun refreshAll(ctx: Context) {
-            val mgr = AppWidgetManager.getInstance(ctx)
-            val ids = mgr.getAppWidgetIds(ComponentName(ctx, ScheduleWidget::class.java))
-            if (ids.isNotEmpty()) updateAll(ctx, mgr, ids)
+            // A widget problem must never stop the app from opening, so every error is logged and swallowed.
+            try {
+                val mgr = AppWidgetManager.getInstance(ctx)
+                val ids = mgr.getAppWidgetIds(ComponentName(ctx, ScheduleWidget::class.java))
+                if (ids.isNotEmpty()) updateAll(ctx, mgr, ids)
+            } catch (e: Exception) {
+                Log.e("ScheduleWidget", "widget refresh failed", e)
+            }
         }
 
         private fun updateAll(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
@@ -66,9 +73,17 @@ class ScheduleWidget : AppWidgetProvider() {
             val nxt = nextLesson(occ, now)
 
             for (id in ids) {
-                mgr.updateAppWidget(id, buildViews(ctx, theme, now, occ, cur, nxt))
+                try {
+                    mgr.updateAppWidget(id, buildViews(ctx, theme, now, occ, cur, nxt))
+                } catch (e: Exception) {
+                    Log.e("ScheduleWidget", "updateAppWidget failed for $id", e)
+                }
             }
-            scheduleNextRefresh(ctx, occ, now, inLesson = cur != null)
+            try {
+                scheduleNextRefresh(ctx, occ, now, inLesson = cur != null)
+            } catch (e: Exception) {
+                Log.e("ScheduleWidget", "scheduling failed", e)
+            }
         }
 
         private fun buildViews(
@@ -174,13 +189,13 @@ class ScheduleWidget : AppWidgetProvider() {
         private fun cardBitmap(t: WidgetTheme): Bitmap {
             val bmp = Bitmap.createBitmap(CARD_W, CARD_H, Bitmap.Config.ARGB_8888)
             val c = Canvas(bmp)
-            // Bitmap is about 1.4 px per dp of the widget's width.
-            val r = t.radiusDp * 1.4f
+            // Bitmap is about 0.7 px per dp of the widget's width.
+            val r = t.radiusDp * 0.7f
             val rect = RectF(1f, 1f, CARD_W - 1f, CARD_H - 1f)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = t.bg }
             c.drawRoundRect(rect, r, r, paint)
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 2f
+            paint.strokeWidth = 1f
             paint.color = 0x33FFFFFF
             c.drawRoundRect(rect, r, r, paint)
             return bmp
