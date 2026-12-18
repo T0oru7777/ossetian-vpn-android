@@ -2,23 +2,31 @@ package ru.schedule.widget
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 
-/** Restyle the widget with a color palette (no codes to type), presets, custom slots, and sliders. */
+/** Restyle the widget with a color palette (no codes to type), presets, custom slots, sliders and a live preview. */
 class SettingsActivity : Activity() {
 
     private val picked = mutableMapOf<String, Int>()
     private val swatches = mutableMapOf<String, View>()
+
+    private var previewWidget: View? = null
 
     private lateinit var opacitySeek: SeekBar
     private lateinit var opacityLabel: TextView
@@ -45,6 +53,11 @@ class SettingsActivity : Activity() {
         }
 
         root.addView(textView("Дизайн виджета", 24f, UiColors.TEXT, true))
+        root.addView(hint("Предпросмотр: так виджет будет выглядеть на рабочем столе (примерно 4×2)"))
+        root.addView(
+            buildPreview(),
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(180)).apply { topMargin = dp(6) }
+        )
         root.addView(hint("Нажмите на цветной квадрат и выберите цвет из палитры."))
 
         colorRow(root, "accent", "Подписи и полоса прогресса")
@@ -69,7 +82,10 @@ class SettingsActivity : Activity() {
         root.addView(radiusLabel)
         radiusSeek = SeekBar(this).apply {
             max = 40
-            onChange { p -> radiusLabel.text = "Скругление углов: $p" }
+            onChange { p ->
+                radiusLabel.text = "Скругление углов: $p"
+                updatePreview()
+            }
         }
         root.addView(radiusSeek)
 
@@ -77,13 +93,17 @@ class SettingsActivity : Activity() {
         root.addView(upcomingLabel)
         upcomingSeek = SeekBar(this).apply {
             max = 2
-            onChange { p -> upcomingLabel.text = "Ближайших уроков справа: $p" }
+            onChange { p ->
+                upcomingLabel.text = "Ближайших уроков справа: $p"
+                updatePreview()
+            }
         }
         root.addView(upcomingSeek)
 
         progressBox = CheckBox(this).apply {
             text = "Полоса прогресса урока"
             setTextColor(UiColors.TEXT)
+            setOnCheckedChangeListener { _, _ -> updatePreview() }
         }
         root.addView(progressBox)
 
@@ -138,6 +158,7 @@ class SettingsActivity : Activity() {
     private fun paint(key: String) {
         val c = picked[key] ?: return
         swatches[key]?.background = swatchDrawable(c)
+        updatePreview()
     }
 
     private fun showPalette(key: String) {
@@ -208,6 +229,7 @@ class SettingsActivity : Activity() {
         upcomingSeek.progress = t.upcomingCount
         upcomingLabel.text = "Ближайших уроков справа: ${t.upcomingCount}"
         progressBox.isChecked = t.showProgress
+        updatePreview()
     }
 
     /** Builds the theme from the current choices. */
@@ -220,6 +242,93 @@ class SettingsActivity : Activity() {
         showProgress = progressBox.isChecked,
         upcomingCount = upcomingSeek.progress
     )
+
+    // ---------- Live preview ----------
+
+    /** A "wallpaper" panel with the widget drawn on it, so the transparency of the card is visible. */
+    private fun buildPreview(): View {
+        val holder = FrameLayout(this).apply {
+            background = rounded(0xFF2E4A7A.toInt(), dp(16).toFloat())
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+        }
+        val widget = layoutInflater.inflate(R.layout.widget_schedule, holder, false)
+        holder.addView(widget, FrameLayout.LayoutParams(dp(280), dp(150), Gravity.CENTER))
+        previewWidget = widget
+        return holder
+    }
+
+    /** Redraws the preview with the current choices, using sample lessons. */
+    private fun updatePreview() {
+        val w = previewWidget ?: return
+        val t = currentTheme()
+
+        w.findViewById<View>(R.id.w_bg).background = rounded(t.bg, dp(t.radiusDp).toFloat())
+
+        val pill = rounded(fade(t.highlight, 0.2f), dp(10).toFloat())
+        w.findViewById<TextView>(R.id.w_label).apply {
+            text = "СЕЙЧАС · 3-Й"
+            setTextColor(t.accent)
+        }
+        w.findViewById<TextView>(R.id.w_end).apply {
+            text = "До конца 32:15"
+            setTextColor(t.highlight)
+            background = pill
+        }
+        w.findViewById<ImageView>(R.id.w_edit).apply {
+            background = pill
+            setColorFilter(t.highlight)
+        }
+        w.findViewById<TextView>(R.id.w_subject).apply {
+            text = subjectWithEmoji("История")
+            setTextColor(t.text)
+        }
+        w.findViewById<TextView>(R.id.w_time).apply {
+            text = "09:15 – 09:50 · каб. 407"
+            setTextColor(fade(t.text, 0.7f))
+        }
+        w.findViewById<ImageView>(R.id.w_progress).apply {
+            visibility = if (t.showProgress) View.VISIBLE else View.GONE
+            setImageBitmap(progressPreview(t.accent, fade(t.text, 0.15f)))
+        }
+
+        w.findViewById<View>(R.id.w_up_box).visibility =
+            if (t.upcomingCount > 0) View.VISIBLE else View.GONE
+        val cardBg = rounded(fade(t.text, 0.08f), dp(10).toFloat())
+        fun upcomingRow(card: Int, timeId: Int, subjId: Int, time: String, name: String, shown: Boolean) {
+            w.findViewById<View>(card).apply {
+                visibility = if (shown) View.VISIBLE else View.GONE
+                background = cardBg
+            }
+            w.findViewById<TextView>(timeId).apply {
+                text = time
+                setTextColor(fade(t.text, 0.6f))
+            }
+            w.findViewById<TextView>(subjId).apply {
+                text = subjectWithEmoji(name)
+                setTextColor(t.text)
+            }
+        }
+        upcomingRow(R.id.w_up1, R.id.w_up1_time, R.id.w_up1_subj, "10:00 – 10:45", "Физкультура", t.upcomingCount >= 1)
+        upcomingRow(R.id.w_up2, R.id.w_up2_time, R.id.w_up2_subj, "10:55 – 11:40", "Английский язык", t.upcomingCount >= 2)
+    }
+
+    /** Progress strip with 60% filled, like a lesson halfway through. */
+    private fun progressPreview(fill: Int, track: Int): Bitmap {
+        val bmp = Bitmap.createBitmap(300, 12, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = track
+        c.drawRoundRect(RectF(0f, 0f, 300f, 12f), 6f, 6f, p)
+        p.color = fill
+        c.drawRoundRect(RectF(0f, 0f, 180f, 12f), 6f, 6f, p)
+        return bmp
+    }
+
+    /** Same color with a different opacity. */
+    private fun fade(color: Int, alpha: Float): Int =
+        (color and 0x00FFFFFF) or ((alpha * 255).toInt() shl 24)
+
+    // ---------- Saving ----------
 
     private fun saveSlot(i: Int) {
         ThemeStore.saveSlot(this, i, currentTheme())

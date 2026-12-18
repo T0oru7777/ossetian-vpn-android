@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Roof -->
+    <path android:fillColor="#7CB4FF" android:pathData="M54,26 L84,45 L24,45 Z" />
+    <!-- Clock in the gable -->
+    <path android:fillColor="#0F1320" android:pathData="M49,38 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0 Z" />
+    <path android:fillColor="#7CB4FF" android:pathData="M53.2,34.6 h1.6 v4.4 h-1.6 Z" />
+    <path android:fillColor="#7CB4FF" android:pathData="M53.2,37.4 h3.6 v1.2 h-3.6 Z" />
+    <!-- Building -->
+    <path android:fillColor="#E5E7EB" android:pathData="M30,45 H78 V84 H30 Z" />
+    <!-- Windows -->
+    <path android:fillColor="#7CB4FF" android:pathData="M36,53 H44 V61 H36 Z" />
+    <path android:fillColor="#7CB4FF" android:pathData="M64,53 H72 V61 H64 Z" />
+    <!-- Door -->
+    <path android:fillColor="#0F1320" android:pathData="M49,68 H59 V84 H49 Z" />
+    <!-- Steps -->
+    <path android:fillColor="#7CB4FF" android:pathData="M24,84 H84 V88 H24 Z" />
+</vector>
