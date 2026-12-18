@@ -1,28 +1,39 @@
 package ru.schedule.widget
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 
-/** Restyle the widget: colors, presets, three custom slots, corner radius, list size, progress bar. */
+/** Restyle the widget with a color palette (no codes to type), presets, custom slots, and sliders. */
 class SettingsActivity : Activity() {
 
-    private lateinit var accentEdit: EditText
-    private lateinit var highlightEdit: EditText
-    private lateinit var bgEdit: EditText
-    private lateinit var textEdit: EditText
+    private val picked = mutableMapOf<String, Int>()
+    private val swatches = mutableMapOf<String, View>()
+
+    private lateinit var opacitySeek: SeekBar
+    private lateinit var opacityLabel: TextView
     private lateinit var radiusLabel: TextView
     private lateinit var radiusSeek: SeekBar
     private lateinit var upcomingLabel: TextView
     private lateinit var upcomingSeek: SeekBar
     private lateinit var progressBox: CheckBox
+
+    private val palette = listOf(
+        0xFFFFFFFF, 0xFFE5E7EB, 0xFF9CA3AF, 0xFF4B5563, 0xFF141A26, 0xFF000000,
+        0xFF7CB4FF, 0xFF2F5BEA, 0xFF0EA5E9, 0xFF67E8F9, 0xFF6EE7A0, 0xFF0E9F6E,
+        0xFFFFD27A, 0xFFF59E0B, 0xFFFF7A7A, 0xFFEF4444, 0xFFE0A8FF, 0xFF7C3AED,
+        0xFF2A1B4D, 0xFFF472B6
+    ).map { it.toInt() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,16 +45,25 @@ class SettingsActivity : Activity() {
         }
 
         root.addView(textView("Дизайн виджета", 24f, UiColors.TEXT, true))
-        root.addView(hint("Цвета пишутся как #RRGGBB или #AARRGGBB. У фона первые две цифры после # задают прозрачность."))
+        root.addView(hint("Нажмите на цветной квадрат и выберите цвет из палитры."))
 
-        root.addView(hint("Цвет подписей и полосы прогресса"))
-        accentEdit = editField("#7CB4FF").also { root.addView(it) }
-        root.addView(hint("Цвет пилюль и обратного отсчёта"))
-        highlightEdit = editField("#6EE7A0").also { root.addView(it) }
-        root.addView(hint("Цвет фона карточки"))
-        bgEdit = editField("#E6141A26").also { root.addView(it) }
-        root.addView(hint("Цвет названия урока и времени"))
-        textEdit = editField("#FFFFFFFF").also { root.addView(it) }
+        colorRow(root, "accent", "Подписи и полоса прогресса")
+        colorRow(root, "highlight", "Пилюли и отсчёт")
+        colorRow(root, "bg", "Фон карточки")
+        colorRow(root, "text", "Название урока и время")
+
+        opacityLabel = hint("")
+        root.addView(opacityLabel)
+        opacitySeek = SeekBar(this).apply {
+            max = 100
+            onChange { p ->
+                opacityLabel.text = "Прозрачность фона: $p%"
+                val rgb = (picked["bg"] ?: 0) and 0x00FFFFFF
+                picked["bg"] = rgb or (alphaOf(p) shl 24)
+                paint("bg")
+            }
+        }
+        root.addView(opacitySeek)
 
         radiusLabel = hint("")
         root.addView(radiusLabel)
@@ -92,6 +112,69 @@ class SettingsActivity : Activity() {
     private fun hint(text: String): TextView =
         textView(text, 13f, UiColors.MUTED).apply { setPadding(0, dp(12), 0, dp(4)) }
 
+    private fun alphaOf(percent: Int): Int = percent * 255 / 100
+
+    /** A row with a label and a color square. Tapping the square opens the palette. */
+    private fun colorRow(root: LinearLayout, key: String, label: String) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        row.addView(textView(label, 15f, UiColors.TEXT), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val sw = View(this)
+        swatches[key] = sw
+        row.addView(sw, LinearLayout.LayoutParams(dp(44), dp(44)))
+        row.setOnClickListener { showPalette(key) }
+        root.addView(row)
+    }
+
+    private fun swatchDrawable(color: Int): GradientDrawable = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(10).toFloat()
+        setStroke(dp(2), 0x66FFFFFF)
+    }
+
+    private fun paint(key: String) {
+        val c = picked[key] ?: return
+        swatches[key]?.background = swatchDrawable(c)
+    }
+
+    private fun showPalette(key: String) {
+        val grid = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+        var row: LinearLayout? = null
+        palette.forEachIndexed { i, color ->
+            if (i % 5 == 0) {
+                row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                grid.addView(row)
+            }
+            // Keep the chosen transparency for the background; other roles use full opacity.
+            val value = if (key == "bg") (color and 0x00FFFFFF) or (((picked["bg"] ?: 0) ushr 24) shl 24) else color
+            row?.addView(
+                View(this).apply {
+                    background = swatchDrawable(value)
+                    setOnClickListener {
+                        picked[key] = value
+                        paint(key)
+                        dialog?.dismiss()
+                    }
+                },
+                LinearLayout.LayoutParams(dp(48), dp(48)).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }
+            )
+        }
+        dialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Выберите цвет")
+            .setView(grid)
+            .setNegativeButton("Закрыть", null)
+            .create()
+        dialog?.show()
+    }
+
+    private var dialog: AlertDialog? = null
+
     /** Row with one button per slot: "Своя 1", "Своя 2", "Своя 3". */
     private fun slotRow(caption: String, onTap: (Int) -> Unit): LinearLayout {
         val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -110,10 +193,16 @@ class SettingsActivity : Activity() {
     }
 
     private fun applyTheme(t: WidgetTheme) {
-        accentEdit.setText(colorToHex(t.accent))
-        highlightEdit.setText(colorToHex(t.highlight))
-        bgEdit.setText(colorToHex(t.bg))
-        textEdit.setText(colorToHex(t.text))
+        picked["accent"] = t.accent
+        picked["highlight"] = t.highlight
+        picked["bg"] = t.bg
+        picked["text"] = t.text
+        listOf("accent", "highlight", "bg", "text").forEach { paint(it) }
+
+        val opacity = ((t.bg ushr 24) * 100) / 255
+        opacitySeek.progress = opacity
+        opacityLabel.text = "Прозрачность фона: $opacity%"
+
         radiusSeek.progress = t.radiusDp
         radiusLabel.text = "Скругление углов: ${t.radiusDp}"
         upcomingSeek.progress = t.upcomingCount
@@ -121,30 +210,19 @@ class SettingsActivity : Activity() {
         progressBox.isChecked = t.showProgress
     }
 
-    /** Reads the form, or shows an error and returns null. */
-    private fun readForm(): WidgetTheme? {
-        val accent = parseHexColor(accentEdit.text.toString())
-        val highlight = parseHexColor(highlightEdit.text.toString())
-        val bg = parseHexColor(bgEdit.text.toString())
-        val text = parseHexColor(textEdit.text.toString())
-        if (accent == null || highlight == null || bg == null || text == null) {
-            Toast.makeText(this, "Проверьте цвета, например #7CB4FF", Toast.LENGTH_LONG).show()
-            return null
-        }
-        return WidgetTheme(
-            accent = accent,
-            highlight = highlight,
-            bg = bg,
-            text = text,
-            radiusDp = radiusSeek.progress,
-            showProgress = progressBox.isChecked,
-            upcomingCount = upcomingSeek.progress
-        )
-    }
+    /** Builds the theme from the current choices. */
+    private fun currentTheme(): WidgetTheme = WidgetTheme(
+        accent = picked["accent"] ?: WidgetTheme.DARK.accent,
+        highlight = picked["highlight"] ?: WidgetTheme.DARK.highlight,
+        bg = picked["bg"] ?: WidgetTheme.DARK.bg,
+        text = picked["text"] ?: WidgetTheme.DARK.text,
+        radiusDp = radiusSeek.progress,
+        showProgress = progressBox.isChecked,
+        upcomingCount = upcomingSeek.progress
+    )
 
     private fun saveSlot(i: Int) {
-        val t = readForm() ?: return
-        ThemeStore.saveSlot(this, i, t)
+        ThemeStore.saveSlot(this, i, currentTheme())
         Toast.makeText(this, "Сохранено в «Своя $i»", Toast.LENGTH_SHORT).show()
     }
 
@@ -158,8 +236,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun save() {
-        val t = readForm() ?: return
-        ThemeStore.save(this, t)
+        ThemeStore.save(this, currentTheme())
         ScheduleWidget.refreshAll(this)
         Toast.makeText(this, "Сохранено. Виджет обновлён.", Toast.LENGTH_SHORT).show()
         finish()

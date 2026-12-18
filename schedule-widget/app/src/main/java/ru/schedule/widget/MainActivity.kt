@@ -97,7 +97,17 @@ class MainActivity : Activity() {
             return
         }
         val sorted = lessons.sortedWith(compareBy<Lesson>({ it.day }, { toMinutes(it.start) }))
-        for (l in sorted) listBox.addView(lessonRow(l))
+        var lastDay = -1
+        for (l in sorted) {
+            if (l.day != lastDay) {
+                lastDay = l.day
+                listBox.addView(
+                    textView(dayNames[l.day - 1], 15f, UiColors.ACCENT, true)
+                        .apply { setPadding(0, dp(14), 0, dp(6)) }
+                )
+            }
+            listBox.addView(lessonRow(l))
+        }
     }
 
     private fun lessonRow(l: Lesson): View {
